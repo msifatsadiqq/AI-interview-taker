@@ -1,3 +1,79 @@
 {
-  "cSpell.words": ["behavioural", "Firestore", "sonner", "techstack", "Vapi"]
+  "cSpell.words": ["behavioural", "Firestore", "sonner", "techstack", "Vapi"],
+  
+  // TypeScript Performance Optimizations - AGGRESSIVE
+  "typescript.tsserver.maxTsServerMemory": 4096,
+  "typescript.disableAutomaticTypeAcquisition": true,
+  "typescript.tsserver.experimental.enableProjectDiagnostics": false,
+  "typescript.tsserver.useSeparateSyntaxServer": true,
+  "typescript.tsserver.pluginPaths": [],
+  "typescript.tsserver.enableTracing": false,
+  "typescript.surveys.enabled": false,
+  
+  // Use workspace TypeScript to avoid global plugins
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": false,
+  "typescript.tsserver.log": "off",
+  "typescript.tsserver.trace": "off",
+  
+  // Disable Copilot for TypeScript (causing crashes)
+  "github.copilot.enable": {
+    "*": true,
+    "typescript": false,
+    "typescriptreact": false
+  },
+  "github.copilot.advanced": {
+    "debug.overrideEngine": "none",
+    "debug.filterLogCategories": []
+  },
+  
+  // Editor Performance - AGGRESSIVE
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/out/**": true,
+    "**/dist/**": true,
+    "**/.firebase/**": true,
+    "**/build/**": true,
+    "**/coverage/**": true,
+    "**/.vscode/**": true
+  },
+  "search.exclude": {
+    "**/.next": true,
+    "**/node_modules": true,
+    "**/out": true,
+    "**/dist": true,
+    "**/.firebase": true,
+    "**/build": true,
+    "**/coverage": true,
+    "**/*.log": true
+  },
+  "files.exclude": {
+    "**/.next": true,
+    "**/node_modules": false
+  },
+  
+  // Disable heavy editor features
+  "editor.quickSuggestions": {
+    "other": true,
+    "comments": false,
+    "strings": false
+  },
+  "editor.suggest.showSnippets": false,
+  "editor.parameterHints.enabled": false,
+  "editor.codeLens": false,
+  
+  // Disable expensive validations
+  "typescript.validate.enable": true,
+  "javascript.validate.enable": false,
+  
+  // Git optimizations
+  "git.autorefresh": false,
+  "git.autofetch": false,
+  "git.decorations.enabled": false,
+  
+  // Disable telemetry
+  "telemetry.telemetryLevel": "off"
 }

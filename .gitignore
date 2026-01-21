@@ -33,9 +33,18 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# cron job credentials
+.cron-secret.txt
+
+# firebase sensitive files
+firebase-service-account.json
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# VSCode extensions
+.VSCodeCounter

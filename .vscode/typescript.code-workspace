@@ -1,0 +1,6 @@
+{
+  "settings": {
+    "typescript.tsserver.pluginPaths": [],
+    "typescript.enablePromptUseWorkspaceTsdk": false
+  }
+}
