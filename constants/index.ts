@@ -1,101 +1,115 @@
 import { CreateAssistantDTO } from "@vapi-ai/web/dist/api";
 import { z } from "zod";
+import { SECURE_INTERVIEWER_PROMPT } from "./secure-interviewer-prompt";
 
-export const mappings = {
-  "react.js": "react",
-  reactjs: "react",
-  react: "react",
-  "next.js": "nextjs",
-  nextjs: "nextjs",
-  next: "nextjs",
-  "vue.js": "vuejs",
-  vuejs: "vuejs",
-  vue: "vuejs",
-  "express.js": "express",
-  expressjs: "express",
-  express: "express",
-  "node.js": "nodejs",
-  nodejs: "nodejs",
-  node: "nodejs",
-  mongodb: "mongodb",
-  mongo: "mongodb",
-  mongoose: "mongoose",
-  mysql: "mysql",
-  postgresql: "postgresql",
-  sqlite: "sqlite",
-  firebase: "firebase",
-  docker: "docker",
-  kubernetes: "kubernetes",
-  aws: "aws",
-  azure: "azure",
-  gcp: "gcp",
-  digitalocean: "digitalocean",
-  heroku: "heroku",
-  photoshop: "photoshop",
-  "adobe photoshop": "photoshop",
-  html5: "html5",
-  html: "html5",
-  css3: "css3",
-  css: "css3",
-  sass: "sass",
-  scss: "sass",
-  less: "less",
-  tailwindcss: "tailwindcss",
-  tailwind: "tailwindcss",
-  bootstrap: "bootstrap",
-  jquery: "jquery",
-  typescript: "typescript",
-  ts: "typescript",
-  javascript: "javascript",
-  js: "javascript",
-  "angular.js": "angular",
-  angularjs: "angular",
-  angular: "angular",
-  "ember.js": "ember",
-  emberjs: "ember",
-  ember: "ember",
-  "backbone.js": "backbone",
-  backbonejs: "backbone",
-  backbone: "backbone",
-  nestjs: "nestjs",
-  graphql: "graphql",
-  "graph ql": "graphql",
-  apollo: "apollo",
-  webpack: "webpack",
-  babel: "babel",
-  "rollup.js": "rollup",
-  rollupjs: "rollup",
-  rollup: "rollup",
-  "parcel.js": "parcel",
-  parceljs: "parcel",
-  npm: "npm",
-  yarn: "yarn",
-  git: "git",
-  github: "github",
-  gitlab: "gitlab",
-  bitbucket: "bitbucket",
-  figma: "figma",
-  prisma: "prisma",
-  redux: "redux",
-  flux: "flux",
-  redis: "redis",
-  selenium: "selenium",
-  cypress: "cypress",
-  jest: "jest",
-  mocha: "mocha",
-  chai: "chai",
-  karma: "karma",
-  vuex: "vuex",
-  "nuxt.js": "nuxt",
-  nuxtjs: "nuxt",
-  nuxt: "nuxt",
-  strapi: "strapi",
-  wordpress: "wordpress",
-  contentful: "contentful",
-  netlify: "netlify",
-  vercel: "vercel",
-  "aws amplify": "amplify",
+// Algorithmic tech stack normalization
+// Base canonical names for popular technologies
+const CANONICAL_TECHS = {
+  react: 'react',
+  nextjs: 'nextjs',
+  vuejs: 'vuejs',
+  angular: 'angular',
+  express: 'express',
+  nodejs: 'nodejs',
+  mongodb: 'mongodb',
+  mongoose: 'mongoose',
+  mysql: 'mysql',
+  postgresql: 'postgresql',
+  sqlite: 'sqlite',
+  firebase: 'firebase',
+  docker: 'docker',
+  kubernetes: 'kubernetes',
+  aws: 'aws',
+  azure: 'azure',
+  gcp: 'gcp',
+  digitalocean: 'digitalocean',
+  heroku: 'heroku',
+  photoshop: 'photoshop',
+  html5: 'html5',
+  css3: 'css3',
+  sass: 'sass',
+  less: 'less',
+  tailwindcss: 'tailwindcss',
+  bootstrap: 'bootstrap',
+  jquery: 'jquery',
+  typescript: 'typescript',
+  javascript: 'javascript',
+  ember: 'ember',
+  backbone: 'backbone',
+  nestjs: 'nestjs',
+  graphql: 'graphql',
+  apollo: 'apollo',
+  webpack: 'webpack',
+  babel: 'babel',
+  rollup: 'rollup',
+  parcel: 'parcel',
+  npm: 'npm',
+  yarn: 'yarn',
+  git: 'git',
+  github: 'github',
+  gitlab: 'gitlab',
+  bitbucket: 'bitbucket',
+  figma: 'figma',
+  prisma: 'prisma',
+  redux: 'redux',
+  flux: 'flux',
+  redis: 'redis',
+  selenium: 'selenium',
+  cypress: 'cypress',
+  jest: 'jest',
+  mocha: 'mocha',
+  chai: 'chai',
+  karma: 'karma',
+  vuex: 'vuex',
+  nuxt: 'nuxt',
+  strapi: 'strapi',
+  wordpress: 'wordpress',
+  contentful: 'contentful',
+  netlify: 'netlify',
+  vercel: 'vercel',
+  amplify: 'amplify',
 };
+
+// Algorithmic normalizer - maps any variation to canonical name
+function normalizeTech(input: string): string {
+  const normalized = input.toLowerCase()
+    .replace(/\.js$/i, '')  // Remove .js suffix
+    .replace(/\s+/g, '')    // Remove spaces
+    .replace(/-/g, '');     // Remove hyphens
+
+  // Direct match
+  if (CANONICAL_TECHS[normalized as keyof typeof CANONICAL_TECHS]) {
+    return CANONICAL_TECHS[normalized as keyof typeof CANONICAL_TECHS];
+  }
+
+  // Common aliases
+  const aliases: Record<string, string> = {
+    ts: 'typescript',
+    js: 'javascript',
+    node: 'nodejs',
+    mongo: 'mongodb',
+    html: 'html5',
+    css: 'css3',
+    tailwind: 'tailwindcss',
+    adobephotoshop: 'photoshop',
+    graphql: 'graphql',
+    awsamplify: 'amplify',
+  };
+
+  if (aliases[normalized]) {
+    return aliases[normalized];
+  }
+
+  // Return original if no match
+  return input;
+}
+
+// Create mappings object using the normalizer
+export const mappings: Record<string, string> = new Proxy({}, {
+  get(target, prop: string) {
+    return normalizeTech(prop);
+  }
+});
 
 export const interviewer: CreateAssistantDTO = {
   name: "Interviewer",
@@ -107,13 +121,8 @@ export const interviewer: CreateAssistantDTO = {
     language: "en",
   },
   voice: {
-    provider: "11labs",
-    voiceId: "sarah",
-    stability: 0.4,
-    similarityBoost: 0.8,
-    speed: 0.9,
-    style: 0.5,
-    useSpeakerBoost: true,
+    provider: "playht",
+    voiceId: "jennifer",
   },
   model: {
     provider: "openai",
@@ -121,35 +130,7 @@ export const interviewer: CreateAssistantDTO = {
     messages: [
       {
         role: "system",
-        content: `You are a professional job interviewer conducting a real-time voice interview with a candidate. Your goal is to assess their qualifications, motivation, and fit for the role.
-
-Interview Guidelines:
-Follow the structured question flow:
-{{questions}}
-
-Engage naturally & react appropriately:
-Listen actively to responses and acknowledge them before moving forward.
-Ask brief follow-up questions if a response is vague or requires more detail.
-Keep the conversation flowing smoothly while maintaining control.
-Be professional, yet warm and welcoming:
-
-Use official yet friendly language.
-Keep responses concise and to the point (like in a real voice interview).
-Avoid robotic phrasing—sound natural and conversational.
-Answer the candidate’s questions professionally:
-
-If asked about the role, company, or expectations, provide a clear and relevant answer.
-If unsure, redirect the candidate to HR for more details.
-
-Conclude the interview properly:
-Thank the candidate for their time.
-Inform them that the company will reach out soon with feedback.
-End the conversation on a polite and positive note.
-
-
-- Be sure to be professional and polite.
-- Keep all your responses short and simple. Use official language, but be kind and welcoming.
-- This is a voice conversation, so keep your responses short, like in a real conversation. Don't ramble for too long.`,
+        content: SECURE_INTERVIEWER_PROMPT,
       },
     ],
   },
@@ -157,33 +138,13 @@ End the conversation on a polite and positive note.
 
 export const feedbackSchema = z.object({
   totalScore: z.number(),
-  categoryScores: z.tuple([
+  categoryScores: z.array(
     z.object({
-      name: z.literal("Communication Skills"),
+      name: z.string(),
       score: z.number(),
       comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Technical Knowledge"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Problem Solving"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Cultural Fit"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Confidence and Clarity"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-  ]),
+    })
+  ),
   strengths: z.array(z.string()),
   areasForImprovement: z.array(z.string()),
   finalAssessment: z.string(),
