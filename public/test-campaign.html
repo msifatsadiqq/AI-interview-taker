@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campaign System Tester</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            border-left: 4px solid #4f46e5;
+        }
+        button {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #4338ca;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .output {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success {
+            color: #22c55e;
+        }
+        .error {
+            color: #ef4444;
+        }
+        .info {
+            color: #3b82f6;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: 600;
+            color: #333;
+        }
+        .step {
+            margin: 20px 0;
+        }
+        .step-number {
+            display: inline-block;
+            background: #4f46e5;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 30px;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Campaign System Tester</h1>
+        <p class="subtitle">Test your bulk interview management system</p>
+
+        <!-- Step 1: Create Campaign -->
+        <div class="section">
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>Create Campaign</strong>
+            </div>
+            <p>First, create a test campaign to get a campaign ID.</p>
+            <button onclick="createTestCampaign()">Create Test Campaign</button>
+            <div id="campaign-output" class="output" style="display:none;"></div>
+            
+            <label for="campaignId">Campaign ID (auto-filled after creation):</label>
+            <input type="text" id="campaignId" placeholder="Will be filled automatically">
+        </div>
+
+        <!-- Step 2: Send Invitations -->
+        <div class="section">
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Send Test Invitations</strong>
+            </div>
+            <p>Send invitations to test candidates.</p>
+            
+            <label for="candidateEmail1">Candidate 1 Email:</label>
+            <input type="email" id="candidateEmail1" value="test1@example.com">
+            
+            <label for="candidateEmail2">Candidate 2 Email:</label>
+            <input type="email" id="candidateEmail2" value="test2@example.com">
+            
+            <button onclick="sendInvitations()" id="sendBtn" disabled>Send Invitations</button>
+            <div id="invitation-output" class="output" style="display:none;"></div>
+        </div>
+
+        <!-- Step 3: Get Invitation Details -->
+        <div class="section">
+            <div class="step">
+                <span class="step-number">3</span>
+                <strong>Get Candidate Links</strong>
+            </div>
+            <p>Retrieve invitation tokens and test links.</p>
+            <button onclick="getInvitations()" id="getBtn" disabled>Get Invitations</button>
+            <div id="invitations-list" class="output" style="display:none;"></div>
+        </div>
+
+        <!-- Step 4: Test Candidate Link -->
+        <div class="section">
+            <div class="step">
+                <span class="step-number">4</span>
+                <strong>Test Candidate Experience</strong>
+            </div>
+            <p>Click on a generated link above to test the candidate interview page.</p>
+        </div>
+    </div>
+
+    <script>
+        const userId = 'test-user-123';
+        const companyId = 'test-company-123';
+        let currentCampaignId = '';
+
+        function log(elementId, message, type = 'info') {
+            const output = document.getElementById(elementId);
+            output.style.display = 'block';
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            output.innerHTML += `<div class="${className}">${message}</div>`;
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function clearLog(elementId) {
+            const output = document.getElementById(elementId);
+            output.innerHTML = '';
+        }
+
+        async function createTestCampaign() {
+            clearLog('campaign-output');
+            log('campaign-output', '⏳ Creating test campaign...', 'info');
+
+            const today = new Date().toISOString().split('T')[0];
+            const futureDate = new Date();
+            futureDate.setDate(futureDate.getDate() + 30);
+            const endDate = futureDate.toISOString().split('T')[0];
+
+            const payload = {
+                companyId: companyId,
+                userId: userId,
+                title: 'Test Campaign ' + Date.now(),
+                jobTitle: 'Junior Full Stack Developer',
+                department: 'Engineering',
+                level: 'junior',
+                description: 'Test campaign for bulk interview system',
+                requiredSkills: ['React', 'Node.js', 'TypeScript'],
+                interviewQuestions: [
+                    'Tell me about your React experience',
+                    'How do you handle state management?',
+                    'Describe a challenging project'
+                ],
+                screeningThreshold: 60,
+                autoShortlist: true,
+                maxCandidates: 100,
+                interviewDuration: 30,
+                allowRescheduling: true,
+                requiresScheduling: false,
+                campaignStartDate: today + 'T00:00:00Z',
+                campaignEndDate: endDate + 'T23:59:59Z',
+                interviewLinkExpiryHours: 72,
+                sendInvitationEmail: true,
+                sendReminderEmail: true,
+                reminderHoursBefore: 24,
+                timezone: 'UTC'
+            };
+
+            try {
+                const response = await fetch('/api/campaigns/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    currentCampaignId = data.campaignId;
+                    document.getElementById('campaignId').value = currentCampaignId;
+                    document.getElementById('sendBtn').disabled = false;
+                    document.getElementById('getBtn').disabled = false;
+                    
+                    log('campaign-output', '✅ Campaign created successfully!', 'success');
+                    log('campaign-output', `📋 Campaign ID: ${currentCampaignId}`, 'success');
+                    log('campaign-output', `🎯 Title: ${payload.title}`, 'info');
+                    log('campaign-output', `💼 Job: ${payload.jobTitle}`, 'info');
+                } else {
+                    log('campaign-output', `❌ Error: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                log('campaign-output', `❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function sendInvitations() {
+            const campaignId = document.getElementById('campaignId').value;
+            if (!campaignId) {
+                alert('Please create a campaign first!');
+                return;
+            }
+
+            clearLog('invitation-output');
+            log('invitation-output', '⏳ Sending invitations...', 'info');
+
+            const email1 = document.getElementById('candidateEmail1').value;
+            const email2 = document.getElementById('candidateEmail2').value;
+
+            const payload = {
+                campaignId: campaignId,
+                userId: userId,
+                candidates: [
+                    { email: email1, name: 'Test Candidate 1' },
+                    { email: email2, name: 'Test Candidate 2' }
+                ],
+                sendImmediately: true
+            };
+
+            try {
+                const response = await fetch('/api/invitations/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    log('invitation-output', '✅ Invitations sent successfully!', 'success');
+                    log('invitation-output', `📧 Sent: ${data.invitationIds?.length || 0}`, 'success');
+                    if (data.failedEmails && data.failedEmails.length > 0) {
+                        log('invitation-output', `⚠️ Failed: ${data.failedEmails.join(', ')}`, 'error');
+                    }
+                    log('invitation-output', '👉 Click "Get Invitations" to see candidate links', 'info');
+                } else {
+                    log('invitation-output', `❌ Error: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                log('invitation-output', `❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function getInvitations() {
+            const campaignId = document.getElementById('campaignId').value;
+            if (!campaignId) {
+                alert('Please create a campaign first!');
+                return;
+            }
+
+            clearLog('invitations-list');
+            log('invitations-list', '⏳ Fetching invitations...', 'info');
+
+            try {
+                const response = await fetch(`/api/campaigns/${campaignId}/invitations?userId=${userId}`);
+                const data = await response.json();
+
+                if (response.ok && data.invitations) {
+                    log('invitations-list', `✅ Found ${data.invitations.length} invitation(s)`, 'success');
+                    log('invitations-list', '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', 'info');
+                    
+                    data.invitations.forEach((inv, index) => {
+                        log('invitations-list', `\n📧 Candidate ${index + 1}: ${inv.candidateEmail}`, 'info');
+                        log('invitations-list', `   Status: ${inv.status}`, 'info');
+                        log('invitations-list', `   🔗 Link: ${inv.interviewLink}`, 'success');
+                        log('invitations-list', `   <a href="${inv.interviewLink}" target="_blank" style="color: #22c55e;">→ Test this link in new tab</a>`, 'success');
+                        log('invitations-list', '   ──────────────────────────', 'info');
+                    });
+                } else {
+                    log('invitations-list', `❌ Error: ${data.error || 'No invitations found'}`, 'error');
+                }
+            } catch (error) {
+                log('invitations-list', `❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize
+        console.log('Campaign System Tester loaded!');
+        console.log('Using test user ID:', userId);
+    </script>
+</body>
+</html>
