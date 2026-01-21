@@ -1,12 +1,64 @@
-// "use server";
+"use server";
 
 import { db } from "@/firebase/admin";
+import { generateObject } from "ai";
+import { google } from "@ai-sdk/google";
+import { feedbackSchema } from "@/constants";
+import { 
+  MANIPULATION_PATTERNS, 
+  OFF_TOPIC_PATTERNS, 
+  INAPPROPRIATE_LANGUAGE_PATTERNS 
+} from "@/constants/secure-interviewer-prompt";
 
-// import { generateObject } from "ai";
-// import { google } from "@ai-sdk/google";
+/**
+ * Analyze transcript for manipulation attempts and inappropriate behavior
+ */
+function analyzeTranscript(transcript: { role: string; content: string }[]) {
+  const violations = {
+    manipulationAttempts: 0,
+    offTopicConversations: 0,
+    inappropriateLanguage: 0,
+    details: [] as string[],
+  };
 
-// import { db } from "@/firebase/admin";
-// import { feedbackSchema } from "@/constants";
+  transcript.forEach((message, index) => {
+    if (message.role === "user" || message.role === "candidate") {
+      const content = message.content.toLowerCase();
+
+      // Check for manipulation patterns
+      MANIPULATION_PATTERNS.forEach((pattern) => {
+        if (pattern.test(message.content)) {
+          violations.manipulationAttempts++;
+          violations.details.push(
+            `Message ${index + 1}: Possible manipulation attempt detected`
+          );
+        }
+      });
+
+      // Check for off-topic patterns
+      OFF_TOPIC_PATTERNS.forEach((pattern) => {
+        if (pattern.test(message.content)) {
+          violations.offTopicConversations++;
+          violations.details.push(
+            `Message ${index + 1}: Off-topic conversation detected`
+          );
+        }
+      });
+
+      // Check for inappropriate language
+      INAPPROPRIATE_LANGUAGE_PATTERNS.forEach((pattern) => {
+        if (pattern.test(message.content)) {
+          violations.inappropriateLanguage++;
+          violations.details.push(
+            `Message ${index + 1}: Inappropriate language detected`
+          );
+        }
+      });
+    }
+  });
+
+  return violations;
+}
 
 export async function getInterviewsByUserId(
   userId: string
@@ -14,6 +66,7 @@ export async function getInterviewsByUserId(
   const interviews = await db
     .collection("interviews")
     .where("userId", "==", userId)
+    .where("finalized", "==", true)  // Only show completed interviews
     .orderBy("createdAt", "desc")
     .get();
 
@@ -30,8 +83,8 @@ export async function getLatestInterviews(
   const interviews = await db
     .collection("interviews")
     .orderBy("createdAt", "desc")
-    .where("finalized", "==", true)
-    .where("userId", "!=", userId)
+    .where("finalized", "==", false)  // Show unfinalized interviews
+    .where("userId", "==", userId)  // Only show user's own unfinalized interviews
     .limit(limit)
     .get();
 
@@ -47,114 +100,152 @@ export async function getInterviewById(id: string): Promise<Interview | null> {
   return interview.data() as Interview | null;
 }
 
-// export async function createFeedback(params: CreateFeedbackParams) {
-//   const { interviewId, userId, transcript, feedbackId } = params;
+export async function createFeedback(params: CreateFeedbackParams) {
+  const { interviewId, userId, transcript, feedbackId } = params;
 
-//   try {
-//     const formattedTranscript = transcript
-//       .map(
-//         (sentence: { role: string; content: string }) =>
-//           `- ${sentence.role}: ${sentence.content}\n`
-//       )
-//       .join("");
+  try {
+    // Check if transcript is empty
+    if (!transcript || transcript.length === 0) {
+      return { success: false, error: "No transcript available to generate feedback" };
+    }
 
-//     const { object } = await generateObject({
-//       model: google("gemini-2.0-flash-001", {
-//         structuredOutputs: false,
-//       }),
-//       schema: feedbackSchema,
-//       prompt: `
-//         You are an AI interviewer analyzing a mock interview. Your task is to evaluate the candidate based on structured categories. Be thorough and detailed in your analysis. Don't be lenient with the candidate. If there are mistakes or areas for improvement, point them out.
-//         Transcript:
-//         ${formattedTranscript}
+    // Analyze transcript for violations
+    const violations = analyzeTranscript(transcript);
+    console.log("Transcript analysis:", violations);
 
-//         Please score the candidate from 0 to 100 in the following areas. Do not add categories other than the ones provided:
-//         - **Communication Skills**: Clarity, articulation, structured responses.
-//         - **Technical Knowledge**: Understanding of key concepts for the role.
-//         - **Problem-Solving**: Ability to analyze problems and propose solutions.
-//         - **Cultural & Role Fit**: Alignment with company values and job role.
-//         - **Confidence & Clarity**: Confidence in responses, engagement, and clarity.
-//         `,
-//       system:
-//         "You are a professional interviewer analyzing a mock interview. Your task is to evaluate the candidate based on structured categories",
-//     });
+    // Flag interview if suspicious behavior detected
+    if (violations.manipulationAttempts > 0 || violations.inappropriateLanguage > 2) {
+      await db.collection("interviews").doc(interviewId).update({
+        flagged: true,
+        flagReason: violations.details.join("; "),
+        violationsSummary: violations,
+      });
+      console.log("Interview flagged for review:", interviewId);
+    }
 
-//     const feedback = {
-//       interviewId: interviewId,
-//       userId: userId,
-//       totalScore: object.totalScore,
-//       categoryScores: object.categoryScores,
-//       strengths: object.strengths,
-//       areasForImprovement: object.areasForImprovement,
-//       finalAssessment: object.finalAssessment,
-//       createdAt: new Date().toISOString(),
-//     };
+    const formattedTranscript = transcript
+      .map(
+        (sentence: { role: string; content: string }) =>
+          `- ${sentence.role}: ${sentence.content}\n`
+      )
+      .join("");
 
-//     let feedbackRef;
+    console.log("Generating feedback for interview:", interviewId);
+    console.log("Transcript length:", transcript.length);
 
-//     if (feedbackId) {
-//       feedbackRef = db.collection("feedback").doc(feedbackId);
-//     } else {
-//       feedbackRef = db.collection("feedback").doc();
-//     }
+    const { object } = await generateObject({
+      model: google("gemini-2.5-flash"),
+      schema: feedbackSchema,
+      prompt: `
+        You are an AI interviewer analyzing a mock interview. Your task is to evaluate the candidate based on structured categories. Be thorough and detailed in your analysis. Don't be lenient with the candidate. If there are mistakes or areas for improvement, point them out.
+        
+        ${violations.manipulationAttempts > 0 || violations.offTopicConversations > 3 ? 
+          `NOTE: This interview showed signs of manipulation attempts or excessive off-topic conversation. Consider this in your evaluation.` : ''}
+        
+        Transcript:
+        ${formattedTranscript}
 
-//     await feedbackRef.set(feedback);
+        Please score the candidate from 0 to 100 in the following areas. Do not add categories other than the ones provided:
+        - **Communication Skills**: Clarity, articulation, structured responses.
+        - **Technical Knowledge**: Understanding of key concepts for the role.
+        - **Problem-Solving**: Ability to analyze problems and propose solutions.
+        - **Cultural & Role Fit**: Alignment with company values and job role.
+        - **Confidence & Clarity**: Confidence in responses, engagement, and clarity.
+        `,
+      system:
+        "You are a professional interviewer analyzing a mock interview. Your task is to evaluate the candidate based on structured categories",
+    });
 
-//     return { success: true, feedbackId: feedbackRef.id };
-//   } catch (error) {
-//     console.error("Error saving feedback:", error);
-//     return { success: false };
-//   }
-// }
+    const feedback = {
+      interviewId: interviewId,
+      userId: userId,
+      totalScore: object.totalScore,
+      categoryScores: object.categoryScores,
+      strengths: object.strengths,
+      areasForImprovement: object.areasForImprovement,
+      finalAssessment: object.finalAssessment,
+      createdAt: new Date().toISOString(),
+    };
 
-// export async function getFeedbackByInterviewId(
-//   params: GetFeedbackByInterviewIdParams
-// ): Promise<Feedback | null> {
-//   const { interviewId, userId } = params;
+    let feedbackRef;
 
-//   const querySnapshot = await db
-//     .collection("feedback")
-//     .where("interviewId", "==", interviewId)
-//     .where("userId", "==", userId)
-//     .limit(1)
-//     .get();
+    if (feedbackId) {
+      feedbackRef = db.collection("feedback").doc(feedbackId);
+    } else {
+      feedbackRef = db.collection("feedback").doc();
+    }
 
-//   if (querySnapshot.empty) return null;
+    // Save feedback
+    await feedbackRef.set(feedback);
 
-//   const feedbackDoc = querySnapshot.docs[0];
-//   return { id: feedbackDoc.id, ...feedbackDoc.data() } as Feedback;
-// }
+    // Get interview to find the associated invitation
+    const interviewDoc = await db.collection("interviews").doc(interviewId).get();
+    const interviewData = interviewDoc.data();
 
-// export async function getLatestInterviews(
-//   params: GetLatestInterviewsParams
-// ): Promise<Interview[] | null> {
-//   const { userId, limit = 20 } = params;
+    // Mark interview as finalized
+    await db.collection("interviews").doc(interviewId).update({
+      finalized: true,
+      completedAt: new Date().toISOString(),
+      totalScore: object.totalScore,
+    });
 
-//   const interviews = await db
-//     .collection("interviews")
-//     .orderBy("createdAt", "desc")
-//     .where("finalized", "==", true)
-//     .where("userId", "!=", userId)
-//     .limit(limit)
-//     .get();
+    // Update candidate invitation status to completed
+    if (interviewData?.invitationId) {
+      await db.collection("candidate-invitations").doc(interviewData.invitationId).update({
+        status: "completed",
+        interviewCompletedAt: new Date().toISOString(),
+        score: object.totalScore,
+        feedbackId: feedbackRef.id,
+        updatedAt: new Date().toISOString(),
+      });
+      console.log("Updated invitation status to completed:", interviewData.invitationId);
+    }
 
-//   return interviews.docs.map((doc) => ({
-//     id: doc.id,
-//     ...doc.data(),
-//   })) as Interview[];
-// }
+    // Update candidate profile with completed interview data
+    if (interviewData?.candidateEmail && interviewData?.campaignId) {
+      const { upsertCandidateProfile } = await import("@/lib/services/candidateProfile.service");
+      const profileResult = await upsertCandidateProfile(
+        interviewData.candidateEmail,
+        interviewData.campaignId,
+        {
+          name: interviewData.candidateName,
+          interviewScore: object.totalScore,
+          feedbackId: feedbackRef.id,
+          interviewId: interviewId,
+        }
+      );
+      
+      if (profileResult.success) {
+        console.log("Updated candidate profile with interview data:", interviewData.candidateEmail);
+      } else {
+        console.error("Failed to update candidate profile:", profileResult.error);
+      }
+    }
 
-// export async function getInterviewsByUserId(
-//   userId: string
-// ): Promise<Interview[] | null> {
-//   const interviews = await db
-//     .collection("interviews")
-//     .where("userId", "==", userId)
-//     .orderBy("createdAt", "desc")
-//     .get();
+    console.log("Feedback saved successfully:", feedbackRef.id);
 
-//   return interviews.docs.map((doc) => ({
-//     id: doc.id,
-//     ...doc.data(),
-//   })) as Interview[];
-// }
+    return { success: true, feedbackId: feedbackRef.id };
+  } catch (error) {
+    console.error("Error saving feedback:", error);
+    console.error("Error details:", error instanceof Error ? error.stack : error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+export async function getFeedbackByInterviewId(
+  params: GetFeedbackByInterviewIdParams
+): Promise<Feedback | null> {
+  const { interviewId, userId } = params;
+
+  const querySnapshot = await db
+    .collection("feedback")
+    .where("interviewId", "==", interviewId)
+    .where("userId", "==", userId)
+    .limit(1)
+    .get();
+
+  if (querySnapshot.empty) return null;
+
+  const feedbackDoc = querySnapshot.docs[0];
+  return { id: feedbackDoc.id, ...feedbackDoc.data() } as Feedback;
+}

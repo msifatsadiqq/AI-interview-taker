@@ -2,16 +2,42 @@ import { google } from "@ai-sdk/google";
 import { generateText } from "ai";
 
 import { db } from "@/firebase/admin";
+import { getCurrentUser } from "@/lib/actions/auth.action";
+import { canCreateInterview, incrementInterviewUsage } from "@/lib/actions/subscription.action";
 import { getRandomInterviewCover } from "@/lib/utils";
 
-const apiKey = process.env.GOOGLE_GENERATIVE_API_KEY;
-
 export async function POST(request: Request) {
-  const { type, role, level, techstack, amount, userid } = await request.json();
+  // Check authentication
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
 
   try {
+    const { type, role, level, techstack, amount, userid } = await request.json();
+
+    // Validate that the userid matches the authenticated user
+    if (userid !== user.id) {
+      return Response.json(
+        { success: false, error: "Forbidden - User ID mismatch" },
+        { status: 403 }
+      );
+    }
+
+    // Check subscription limits
+    const canCreate = await canCreateInterview(userid);
+    if (!canCreate.allowed) {
+      return Response.json(
+        { success: false, error: canCreate.reason || "Interview limit reached" },
+        { status: 403 }
+      );
+    }
+
     const { text: questions } = await generateText({
-      model: google("gemini-2.0-flash-001", apiKey),
+      model: google("gemini-2.5-flash"),
       prompt: `Prepare questions for a job interview.
         The job role is ${role}.
         The job experience level is ${level}.
@@ -34,17 +60,28 @@ export async function POST(request: Request) {
       techstack: techstack.split(","),
       questions: JSON.parse(questions),
       userId: userid,
-      finalized: true,
+      finalized: false,  // Set to false initially, will be true after feedback is generated
       coverImage: getRandomInterviewCover(),
       createdAt: new Date().toISOString(),
     };
 
-    await db.collection("interviews").add(interview);
+    const docRef = await db.collection("interviews").add(interview);
 
-    return Response.json({ success: true }, { status: 200 });
+    // Increment interview usage count
+    await incrementInterviewUsage(userid);
+
+    console.log("Interview created:", docRef.id);
+
+    return Response.json({ success: true, interviewId: docRef.id }, { status: 200 });
   } catch (error) {
-    console.error("Error", error);
-    return Response.json({ success: false, error: error }, { status: 500 });
+    console.error("Error generating interview:", error);
+    return Response.json(
+      { 
+        success: false, 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      },
+      { status: 500 }
+    );
   }
 }
 
